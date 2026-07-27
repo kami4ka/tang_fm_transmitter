@@ -91,3 +91,16 @@ Simulation evidence (iverilog):
   rising-edge count over 10k samples matches the carrier frequency for
   100.0 and 88.0 MHz, including a retune through the toggle CDC.
 - `tb_pacer`: exactly 32000 and 44100 ticks per simulated second.
+
+### Flash + card playback (2026-07-27, later)
+
+- `make flash TOP=m7_fm_radio`: written to SPI flash, CRC OK — the board
+  now boots the radio standalone.
+- With the prepared 8-track card inserted: status stream reads
+  `T0 P4 U0001` and stays there — playlist scan completed, track 0
+  playing at the 100.0 MHz preset, and the single underrun is the benign
+  one-shot at playback start (counter never moves again = SD streaming
+  keeps the FIFO fed at audio rate). SD stack + audio path confirmed
+  working on real hardware with a real 62 GB FAT32 card.
+- Remaining human checks: audio quality on an FM receiver, LCD content,
+  S1/S2 behavior by ear.
