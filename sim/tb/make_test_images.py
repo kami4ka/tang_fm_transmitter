@@ -132,3 +132,43 @@ put32(3, t1[0:1024]); put32(4, t1[1024:])
 put32(5, t2[0:1024]); put32(7, t2[1024:])
 write_memh(img, "fat32.memh")
 print(f"TRACK01.WAV {len(t1)} B | TRACK02.WAV {len(t2)} B (both images)")
+
+# ---------------- FAT16 with real WAV content (for tb_audio_chain) ----------------
+def wav_file(rate, samples):
+    """canonical 44-byte header + LE 16-bit mono PCM"""
+    data = b"".join(struct.pack("<h", s) for s in samples)
+    hdr = b"RIFF" + struct.pack("<I", 36 + len(data)) + b"WAVE"
+    hdr += b"fmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16)
+    hdr += b"data" + struct.pack("<I", len(data))
+    return hdr + data
+
+s1 = [((k * 997) % 65536) - 32768 for k in range(300)]     # track 1 @32000
+s2 = [((k * 3163) % 65536) - 32768 for k in range(100)]    # track 2 @44100
+w1 = wav_file(32000, s1)    # 644 B -> cluster 2
+w2 = wav_file(44100, s2)    # 244 B -> cluster 3
+
+img = bytearray(SEC * IMG_SECTORS)
+dbr = common_dbr()
+struct.pack_into("<H", dbr, 0x11, 32)
+struct.pack_into("<H", dbr, 0x16, 4)
+img[0:SEC] = dbr
+
+fat = bytearray(SEC)
+def f16b(i, v): struct.pack_into("<H", fat, i * 2, v)
+f16b(0, 0xFFF8); f16b(1, 0xFFFF)
+f16b(2, 0xFFFF)                              # TRACK01: single cluster
+f16b(3, 0xFFFF)                              # TRACK02: single cluster
+img[SEC:2*SEC] = fat
+
+root = bytearray()
+root += dirent("TRACK01 WAV", 0x20, 2, len(w1))
+root += dirent("TRACK02 WAV", 0x20, 3, len(w2))
+root += bytearray(32)
+img[5*SEC:5*SEC+len(root)] = root
+
+def put16b(cluster, data):
+    sec = 3 + 2 * cluster
+    img[sec*SEC : sec*SEC+len(data)] = data
+put16b(2, w1); put16b(3, w2)
+write_memh(img, "fat16wav.memh")
+print(f"WAV image: TRACK01 {len(w1)} B @32000 Hz (300 smp), TRACK02 {len(w2)} B @44100 Hz (100 smp)")

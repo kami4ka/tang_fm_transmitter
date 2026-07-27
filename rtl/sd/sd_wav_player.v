@@ -332,8 +332,24 @@ reg [31:0] curr_cluster = 0;
 reg [ 7:0] cluster_sector_offset = 8'h0;
 reg [31:0] file_size = 0;
 reg [ 7:0] cluster_size = 0;
+reg [ 2:0] cluster_shift = 3'd0;      // log2(cluster_size) — cluster sizes are
+                                      // powers of two, so sector arithmetic
+                                      // uses shifts, not 8x32 multipliers
 reg [31:0] first_fat_sector_no = 0;
 reg [31:0] first_data_sector_no = 0;
+
+function [2:0] log2cs(input [7:0] v);
+    casez (v)
+        8'b1???????: log2cs = 3'd7;
+        8'b01??????: log2cs = 3'd6;
+        8'b001?????: log2cs = 3'd5;
+        8'b0001????: log2cs = 3'd4;
+        8'b00001???: log2cs = 3'd3;
+        8'b000001??: log2cs = 3'd2;
+        8'b0000001?: log2cs = 3'd1;
+        default:     log2cs = 3'd0;
+    endcase
+endfunction
 reg        inflight = 1'b0;
 reg        load_track;                // pulse: clear fptr
 
@@ -397,20 +413,25 @@ always @(posedge clk or negedge rstn) begin
                                     filesystem <= filesystem_parsed;
                                     if (filesystem_parsed == FAT16) begin
                                         cluster_size        = sector_per_cluster;
+                                        cluster_shift       = log2cs(sector_per_cluster);
                                         first_fat_sector_no = read_sector_no + resv_sectors;
                                         rootdir_sectorcount = rootdir_itemcount / (16'd512 / 16'd32);
-                                        rootdir_sector      = first_fat_sector_no + sectors_per_fat_w * number_of_fat;
-                                        first_data_sector_no= rootdir_sector + rootdir_sectorcount - cluster_size * 2;
+                                        rootdir_sector      = first_fat_sector_no +
+                                            ((number_of_fat == 8'd2) ? {sectors_per_fat_w[30:0], 1'b0} : sectors_per_fat_w);
+                                        first_data_sector_no= rootdir_sector + rootdir_sectorcount - {cluster_size[6:0], 1'b0};
                                         cluster_sector_offset = 8'h0;
                                         read_sector_no      <= rootdir_sector;
                                         filesystem_state    <= LS_ROOT_FAT16;
                                     end else if (filesystem_parsed == FAT32) begin
                                         cluster_size        = sector_per_cluster;
+                                        cluster_shift       = log2cs(sector_per_cluster);
                                         first_fat_sector_no = read_sector_no + resv_sectors;
-                                        first_data_sector_no= first_fat_sector_no + sectors_per_fat_w * number_of_fat - cluster_size * 2;
+                                        first_data_sector_no= first_fat_sector_no +
+                                            ((number_of_fat == 8'd2) ? {sectors_per_fat_w[30:0], 1'b0} : sectors_per_fat_w)
+                                            - {cluster_size[6:0], 1'b0};
                                         curr_cluster        = root_cluster_w;
                                         cluster_sector_offset = 8'h0;
-                                        read_sector_no      <= first_data_sector_no + cluster_size * curr_cluster;
+                                        read_sector_no      <= first_data_sector_no + (curr_cluster << cluster_shift);
                                         filesystem_state    <= LS_ROOT_FAT32;
                                     end else begin
                                         filesystem_state <= DONE;
@@ -430,7 +451,7 @@ always @(posedge clk or negedge rstn) begin
                                     filesystem_state <= READY;
                                 end else if (cluster_sector_offset < (cluster_size - 1)) begin
                                     cluster_sector_offset = cluster_sector_offset + 8'd1;
-                                    read_sector_no <= first_data_sector_no + cluster_size * curr_cluster + cluster_sector_offset;
+                                    read_sector_no <= first_data_sector_no + (curr_cluster << cluster_shift) + cluster_sector_offset;
                                 end else begin   // read FAT to get next root cluster
                                     search_fat <= 1'b1;
                                     cluster_sector_offset = 8'h0;
@@ -444,7 +465,7 @@ always @(posedge clk or negedge rstn) begin
                                     filesystem_state <= READY;   // end of root chain
                                 end else begin
                                     curr_cluster = target_cluster;
-                                    read_sector_no <= first_data_sector_no + cluster_size * curr_cluster;
+                                    read_sector_no <= first_data_sector_no + (curr_cluster << cluster_shift);
                                 end
                             end
             READ_A_FILE  :  if (start_req) begin
@@ -459,7 +480,7 @@ always @(posedge clk or negedge rstn) begin
                             end else if (~search_fat) begin
                                 if (cluster_sector_offset < (cluster_size - 1)) begin
                                     cluster_sector_offset = cluster_sector_offset + 8'd1;
-                                    read_sector_no <= first_data_sector_no + cluster_size * curr_cluster + cluster_sector_offset;
+                                    read_sector_no <= first_data_sector_no + (curr_cluster << cluster_shift) + cluster_sector_offset;
                                 end else begin   // read FAT to get next cluster
                                     search_fat <= 1'b1;
                                     cluster_sector_offset = 8'h0;
@@ -476,7 +497,7 @@ always @(posedge clk or negedge rstn) begin
                                         filesystem_state <= READY;   // chain ended before size — treat as EOF
                                     end else begin
                                         curr_cluster = {16'h0, target_cluster_fat16};
-                                        read_sector_no <= first_data_sector_no + cluster_size * curr_cluster;
+                                        read_sector_no <= first_data_sector_no + (curr_cluster << cluster_shift);
                                     end
                                 end else begin
                                     if (target_cluster == 'h0FFF_FFFF || target_cluster == 'h0FFF_FFF8 ||
@@ -486,7 +507,7 @@ always @(posedge clk or negedge rstn) begin
                                         filesystem_state <= READY;
                                     end else begin
                                         curr_cluster = target_cluster;
-                                        read_sector_no <= first_data_sector_no + cluster_size * curr_cluster;
+                                        read_sector_no <= first_data_sector_no + (curr_cluster << cluster_shift);
                                     end
                                 end
                             end
@@ -504,7 +525,7 @@ always @(posedge clk or negedge rstn) begin
                                     curr_cluster = cluster_ram[req_idx];
                                     file_size <= size_ram[req_idx];
                                     cluster_sector_offset = 8'h0;
-                                    read_sector_no <= first_data_sector_no + cluster_size * cluster_ram[req_idx];
+                                    read_sector_no <= first_data_sector_no + (cluster_ram[req_idx] << cluster_shift);
                                     load_track <= 1'b1;
                                     playing    <= 1'b1;
                                     filesystem_state <= READ_A_FILE;
