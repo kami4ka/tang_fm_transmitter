@@ -10,6 +10,11 @@
 //   their values never exceed 6, and the unbounded (index*8 +: 8) selects
 //   made yosys build full-range barrel shifters/decoders — several thousand
 //   LUTs on a GW1N-9. Functionally identical for all reachable values.
+//
+//   Narrowed clkdivreg/cyccnt from 32 to 8 bits: SPI dividers in this
+//   project are <= 50, and the 32-bit compare built ALU carry chains long
+//   enough to break placement in the full design. Divider values must fit
+//   in 8 bits (the clkdiv PORT stays 32-bit for compatibility).
 //--------------------------------------------------------------------------------------------------------
 
 module spi_session (
@@ -39,7 +44,7 @@ initial {spi_ssn, spi_sck, spi_mosi} = 3'b111;
 initial {rvalid, rdata, rindex} = 0;
 
 reg   start_last=1'b0;
-reg   [31:0] clkdivreg=0, cyccnt=0;
+reg   [ 7:0] clkdivreg=0, cyccnt=0;   // MODIFICATION: was [31:0], see header
 reg   [ 2:0] bitcnt=3'b0;
 reg   highlow=1'b0;
 wire  byteend, bytestart;
@@ -105,7 +110,7 @@ always @ (posedge clk or negedge rstn)
             {chipselect,scken,wbyte} <= {2'b00, 8'hff};
         end else if(~start_last) begin
             start_last   <= 1'b1;
-            clkdivreg    <= clkdiv<2 ? 2 : clkdiv;
+            clkdivreg    <= (clkdiv<2) ? 8'd2 : clkdiv[7:0];   // MODIFICATION: 8-bit
             {cmdr,acmdr} <= {cmd, acmd};
             {cmdrsp, acmdrsp, rwrsp} <= 0;
             {cmdres, acmdres} <= 0;

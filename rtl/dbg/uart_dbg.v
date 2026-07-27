@@ -15,7 +15,8 @@ module uart_dbg #(
 );
     localparam AW = $clog2(DEPTH);
 
-    reg [7:0]  mem [0:DEPTH-1];
+    (* ram_style = "block" *)          // BSRAM: relieves RAM16 placement
+    reg [7:0]  mem [0:DEPTH-1];        // pressure in the full m7 design
     reg [AW:0] wptr, rptr;
 
     assign full  = (wptr - rptr) == DEPTH[AW:0];
