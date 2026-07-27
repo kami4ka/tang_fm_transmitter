@@ -5,7 +5,10 @@ card and transmits them over FM using nothing but a GPIO pin and a piece of
 wire. The current track shows on the little ST7789 screen; the two onboard
 buttons switch tracks and hop between FM frequencies.
 
-*(photo placeholder: board with antenna wire + radio)*
+![Tang Nano 9K running the FM radio, LCD showing frequency and track](docs/media/board_lcd.jpg)
+
+Demo videos: [playing on a real FM radio](docs/media/demo_playing.mp4) ·
+[switching tracks with S1](docs/media/demo_track_switch.mp4)
 
 [Українська версія](README.uk.md)
 
@@ -36,6 +39,10 @@ buttons switch tracks and hop between FM frequencies.
 Controls: **S1** = next track, **S2** = cycle frequency presets
 (88.0 / 90.0 / 94.0 / 98.0 / 100.0 / 103.5 / 106.0 / 107.9 MHz — boots at
 100.0). Full pin map: [docs/pinmap.md](docs/pinmap.md).
+
+> **Assembly tip:** the back of the 1.14" LCD module is bare metal and
+> sits right over the board — put a small piece of transparent tape on it,
+> or it can short the USB-C pins / header pads if it flexes down.
 
 ## ⚠️ Legal / RF note
 

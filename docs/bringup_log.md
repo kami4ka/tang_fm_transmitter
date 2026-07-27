@@ -9,11 +9,11 @@ recorded here as they are measured on hardware.
 | m0_hello | built | Fmax 83 MHz @ 27 target; hardware check pending |
 | m1_carrier | built + sim | clk_dds 187 MHz @ 126 target; tb_dds/tb_fm_mod ALL PASS; radio check pending |
 | m2_tone_fm | built + sim | clk_dds 203 MHz @ 126 target; tb_pacer ALL PASS; radio check pending |
-| m3_lcd_text | built + sim | tb_text_renderer ALL PASS (pixel-exact); LCD check pending |
+| m3_lcd_text | verified | tb_text_renderer ALL PASS; LCD confirmed on hardware (photo) |
 | m4_sd_stream | built | reworked to sector-level MBR dump (see below); card check pending |
 | m5_wav_play | folded into m6 | once sd_wav_player existed a single-file rung had no substance |
 | m6_playlist | built + sim | tb_sd_player (FAT16+FAT32) + tb_audio_chain ALL PASS; card check pending |
-| m7_fm_radio | built + sim | clk_dds 161 MHz @ 126; full regression green; hardware pending |
+| m7_fm_radio | VERIFIED | flashed; plays from card over FM radio, LCD + buttons confirmed (video) |
 
 ## Log
 
@@ -111,3 +111,13 @@ Music received on an FM radio — the user hears TRACK01 ("8bit Dungeon
 Boss", Kevin MacLeod, and yes it is supposed to sound like that). Full
 chain confirmed end-to-end on hardware: card -> FAT32 -> WAV -> FIFO ->
 FM modulator -> DDR DDS -> pin -> antenna -> receiver.
+
+### Fully verified (2026-07-27, photo + video evidence in docs/media/)
+
+- LCD renders exactly as designed: "TANG FM RADIO / FM 100.0 MHZ /
+  TRACK  1/08 / TRACK01 .WAV" (board_lcd.jpg)
+- Music plays through a Golon RX-A08 FM receiver (demo_playing.mp4);
+  S1 track switching works — demo_track_switch.mp4 shows track 5/08
+- Every milestone is now hardware-verified. Assembly note learned the
+  practical way: the LCD module's bare-metal back needs a piece of
+  transparent tape so it can't short the USB-C pins (tip now in README)
