@@ -9,11 +9,11 @@ recorded here as they are measured on hardware.
 | m0_hello | built | Fmax 83 MHz @ 27 target; hardware check pending |
 | m1_carrier | built + sim | clk_dds 187 MHz @ 126 target; tb_dds/tb_fm_mod ALL PASS; radio check pending |
 | m2_tone_fm | built + sim | clk_dds 203 MHz @ 126 target; tb_pacer ALL PASS; radio check pending |
-| m3_lcd_text | — | |
-| m4_sd_stream | — | |
-| m5_wav_play | — | |
-| m6_playlist | — | |
-| m7_fm_radio | — | |
+| m3_lcd_text | built + sim | tb_text_renderer ALL PASS (pixel-exact); LCD check pending |
+| m4_sd_stream | built | reworked to sector-level MBR dump (see below); card check pending |
+| m5_wav_play | folded into m6 | once sd_wav_player existed a single-file rung had no substance |
+| m6_playlist | built + sim | tb_sd_player (FAT16+FAT32) + tb_audio_chain ALL PASS; card check pending |
+| m7_fm_radio | built + sim | clk_dds 161 MHz @ 126; full regression green; hardware pending |
 
 ## Log
 
@@ -34,6 +34,37 @@ even/odd MSBs go out through the IOB ODDR primitive at an effective
 252 MS/s. Routed Fmax now 187-203 MHz against a 126 MHz target (~50%
 margin) and the whole problem class is gone. Same carrier math, same
 increment constants (still referenced to 252 MS/s).
+
+### Vendor SD core: what had to change for GW1N-9 + yosys
+
+- `sd_spi_file_reader`'s `sector_content[0:511]` array (async reads at ~15
+  fixed offsets) synthesized to ~9.7k LUT4s — more than the chip's 8640.
+  It is now reference-only; `sd_wav_player` captures boot-sector fields in
+  fixed-offset registers instead. m4 was reworked to drive the sector
+  reader directly (MBR hex dump over UART).
+- `spi_session`'s unbounded dynamic part-selects (`cmdr[(cmdc-1)*8 +: 8]`
+  with 8-bit indices that never exceed 6) built full-range barrel
+  shifters; bounded to 3 bits.
+- `spi_session`'s 32-bit `clkdiv`/`cyccnt` (dividers are <= 50) created
+  carry chains long enough to break placement legalization in m7;
+  narrowed to 8 bits.
+- Dual-rate SPI clock added to `sd_spi_sector_reader` (init 264.7 kHz,
+  reads 3.375 MHz) — the stock single divider can't do both a <=400 kHz
+  init and audio-rate streaming.
+- General yosys lesson that bit twice: memory writes must live in
+  sync-only always blocks; an async reset in the sensitivity list blocks
+  RAM inference and the array explodes into FFs + decode LUTs.
+
+### Bugs caught by simulation (would have been painful on hardware)
+
+- `player_ctrl` originally advanced tracks on `eof` — but `eof` means the
+  SD finished STREAMING, while the FIFO still holds the tail (~10 s of
+  audio for real track sizes at the old 8 KB... here 2 KB ~ 0.03 s, still
+  audible). tb_audio_chain caught the truncation; advance now waits for
+  FIFO drain, and `mute` stays open during the tail.
+- The FAT32 high-cluster-word capture (vendor bug fix) and the
+  end-of-directory guard (junk entries after the 0x00 marker must not
+  become playlist tracks) are both exercised by the generated images.
 
 Simulation evidence (iverilog):
 - `tb_fm_mod`: all 8 preset increments match round(f*2^32/252e6) computed
