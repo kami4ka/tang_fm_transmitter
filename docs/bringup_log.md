@@ -104,3 +104,10 @@ Simulation evidence (iverilog):
   working on real hardware with a real 62 GB FAT32 card.
 - Remaining human checks: audio quality on an FM receiver, LCD content,
   S1/S2 behavior by ear.
+
+### On air (2026-07-27, user-confirmed)
+
+Music received on an FM radio — the user hears TRACK01 ("8bit Dungeon
+Boss", Kevin MacLeod, and yes it is supposed to sound like that). Full
+chain confirmed end-to-end on hardware: card -> FAT32 -> WAV -> FIFO ->
+FM modulator -> DDR DDS -> pin -> antenna -> receiver.
