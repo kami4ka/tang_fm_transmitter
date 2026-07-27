@@ -4,6 +4,13 @@
 // Type    : synthesizable, IP's sub module
 // Standard: Verilog 2001 (IEEE1364-2001)
 //--------------------------------------------------------------------------------------------------------
+// MODIFICATIONS (tang_fm_transmitter, GPL-3.0, see repo root):
+//   Bounded the dynamic part-select indices (cmdc/acmdc/cmdrc/acmdrc) to
+//   3 bits at their four use sites. The counters are 8-bit registers but
+//   their values never exceed 6, and the unbounded (index*8 +: 8) selects
+//   made yosys build full-range barrel shifters/decoders — several thousand
+//   LUTs on a GW1N-9. Functionally identical for all reachable values.
+//--------------------------------------------------------------------------------------------------------
 
 module spi_session (
     input  wire         rstn,
@@ -117,7 +124,7 @@ always @ (posedge clk or negedge rstn)
                 {chipselect,scken,wbyte} <= {2'b11, 8'hff};
             end else if(cmdc>0) begin
                 cmdc <= cmdc - 8'd1;
-                {chipselect,scken,wbyte} <= {2'b11, cmdr[(cmdc-8'd1)*8+:8]};
+                {chipselect,scken,wbyte} <= {2'b11, cmdr[(cmdc[2:0]-3'd1)*8+:8]};  // MODIFICATION: index bounded to 3 bits
             end else if(cmdrwait>0) begin     iscmdr <= 1'b1;
                 cmdrwait <= cmdrwait - 8'd1;
                 {chipselect,scken,wbyte} <= {2'b11, 8'hff};
@@ -126,7 +133,7 @@ always @ (posedge clk or negedge rstn)
                 {chipselect,scken,wbyte} <= {2'b11, 8'hff};
             end else if(acmdc>0) begin
                 acmdc <= acmdc - 8'd1;
-                {chipselect,scken,wbyte} <= {2'b11, acmdr[(acmdc-8'd1)*8+:8]};
+                {chipselect,scken,wbyte} <= {2'b11, acmdr[(acmdc[2:0]-3'd1)*8+:8]};  // MODIFICATION: index bounded to 3 bits
             end else if(acmdrwait>0) begin    isacmdr <= 1'b1;
                 acmdrwait <= acmdrwait - 8'd1;
                 {chipselect,scken,wbyte} <= {2'b11, 8'hff};
@@ -156,12 +163,12 @@ always @ (posedge clk or negedge rstn)
                 cmdrsp    <= rbyte;
                 cmdrwait  = 8'd0;
             end
-            if( iscmdres) cmdres[cmdrc*8+:8] <= rbyte;
+            if( iscmdres) cmdres[cmdrc[2:0]*8+:8] <= rbyte;  // MODIFICATION: index bounded to 3 bits
             if(isacmdr && ~rbyte[7]) begin
                 acmdrsp   <= rbyte;
                 acmdrwait <= 8'd0;
             end
-            if(isacmdres) acmdres[acmdrc*8+:8] <= rbyte;
+            if(isacmdres) acmdres[acmdrc[2:0]*8+:8] <= rbyte;  // MODIFICATION: index bounded to 3 bits
             if(ismidc && rbyte==8'hFE) begin
                 rwrsp <= rbyte;
                 midc  <= 8'd0;

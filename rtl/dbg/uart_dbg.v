@@ -25,6 +25,12 @@ module uart_dbg #(
     reg        tx_valid;
     reg  [7:0] tx_data;
 
+    // memory write in its own sync-only block — an async reset in the
+    // sensitivity list blocks RAM inference and explodes into FFs
+    always @(posedge clk)
+        if (wr && !full)
+            mem[wptr[AW-1:0]] <= wdata;
+
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             wptr     <= 0;
@@ -32,10 +38,8 @@ module uart_dbg #(
             tx_valid <= 1'b0;
             tx_data  <= 8'h0;
         end else begin
-            if (wr && !full) begin
-                mem[wptr[AW-1:0]] <= wdata;
+            if (wr && !full)
                 wptr <= wptr + 1'b1;
-            end
             if (tx_valid && tx_ready) begin
                 tx_valid <= 1'b0;
             end else if (!tx_valid && !empty && tx_ready) begin

@@ -6,12 +6,22 @@
 // Function: A SD-host to initialize SD-card and read sector (based on SPI-bus)
 //           Support CardType   : SDv1.1 , SDv2  or SDHCv2
 //--------------------------------------------------------------------------------------------------------
+// MODIFICATIONS (tang_fm_transmitter, GPL-3.0, see repo root):
+//   Dual-rate SPI clock: the original used one fixed divider for both card
+//   initialization (spec: <= 400 kHz) and sector reads, capping streaming
+//   throughput far below what audio playback needs. spi_session already
+//   latches its `clkdiv` input per command, so this mod muxes the divider on
+//   the card state: init states use SPI_CLK_DIV, IDLE/READING (sector reads)
+//   use SPI_CLK_DIV_FAST. Set SPI_CLK_DIV_FAST=0 to restore stock behavior.
+//   At clk=27 MHz: SPI_CLK_DIV=50 -> 264.7 kHz init, SPI_CLK_DIV_FAST=3 ->
+//   3.375 MHz reads.
+//--------------------------------------------------------------------------------------------------------
 
 module sd_spi_sector_reader #(
-    parameter SPI_CLK_DIV = 50  // SD spi_sck freq = clk freq/(2*SPI_CLK_DIV)
-                                // modify SPI_CLK_DIV to change the SPI speed
-                                // for example, when clk=50MHz, SPI_CLK_DIV=50,then spi_sck=50MHz/(2*50)=500kHz
-                                // 500kHz is a typical SPI speed for SDcard
+    parameter SPI_CLK_DIV      = 50, // SD spi_sck freq = clk freq/(2*(SPI_CLK_DIV+1)) during card init
+                                     // must give <= 400 kHz for the init phase
+    parameter SPI_CLK_DIV_FAST = 3   // divider during sector reads (IDLE/READING states);
+                                     // 0 = use SPI_CLK_DIV everywhere (stock behavior)
 ) (
     input  wire          rstn,
     input  wire          clk,
@@ -128,6 +138,10 @@ end
 
 
 
+// MODIFICATION: per-state SPI clock divider (see header)
+wire [31:0] clkdiv_sel = (SPI_CLK_DIV_FAST != 0 && (cardstate == IDLE || cardstate == READING))
+                       ? SPI_CLK_DIV_FAST : SPI_CLK_DIV;
+
 wire        rvalid_session;
 wire [15:0] rindex_session;
 wire [ 7:0] rdata_session;
@@ -161,7 +175,7 @@ spi_session u_spi_session (
     // control interface
     .start        ( spistart        ),
     .done         ( spidone         ),
-    .clkdiv       ( SPI_CLK_DIV     ),
+    .clkdiv       ( clkdiv_sel      ),  // MODIFICATION: was SPI_CLK_DIV
     .cmd          ( cmd             ),
     .acmd         ( acmd            ),
     // control interface (cycle time control parameters)
