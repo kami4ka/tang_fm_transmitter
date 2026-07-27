@@ -17,6 +17,7 @@ DEVICE  := GW1NR-LV9QN88PC6/I5
 FAMILY  := GW1N-9C
 BOARD   := tangnano9k
 CST     := constraints/tang_nano9k.cst
+SDC     := constraints/timing.sdc
 BUILD   := build
 FREQ    ?= 27
 
@@ -35,10 +36,11 @@ $(BUILD)/$(TOP).json: $(RTL)
 	$(T)yosys -q -l $(BUILD)/$(TOP)_yosys.log \
 	  -p "read_verilog $(RTL); synth_gowin -top $(TOP) -json $@"
 
-$(BUILD)/$(TOP)_pnr.json: $(BUILD)/$(TOP).json $(CST)
+$(BUILD)/$(TOP)_pnr.json: $(BUILD)/$(TOP).json $(CST) $(SDC)
 	$(T)nextpnr-himbaechel -l $(BUILD)/$(TOP)_nextpnr.log \
 	  --json $< --write $@ \
-	  --device $(DEVICE) --vopt family=$(FAMILY) --vopt cst=$(CST) --freq $(FREQ)
+	  --device $(DEVICE) --vopt family=$(FAMILY) --vopt cst=$(CST) \
+	  --sdc $(SDC) --freq $(FREQ)
 
 $(BUILD)/$(TOP).fs: $(BUILD)/$(TOP)_pnr.json
 	$(T)gowin_pack -d $(FAMILY) -o $@ $<
