@@ -1,0 +1,9 @@
+build/
+env.local.sh
+tracks/
+*.wav
+*.vvp
+*.vcd
+*.fst
+__pycache__/
+.DS_Store

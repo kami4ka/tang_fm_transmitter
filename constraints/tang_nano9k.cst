@@ -1,0 +1,69 @@
+// Tang Nano 9K (GW1NR-LV9QN88PC6/I5) — tang_fm_transmitter
+// Pin numbers audited against Sipeed schematic Tang_Nano_9K_3672 rev 6201
+// (see docs/pinmap.md). One master constraint file for every milestone top;
+// nextpnr ignores constraints for ports a given top does not have.
+
+// --- system ---
+// 27 MHz crystal oscillator (U16) -> PIN52_XTAL_IN
+IO_LOC  "clk" 52;
+IO_PORT "clk" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+// --- UART via BL702 USB-C bridge ---
+// PIN17_IOB2A_FPGA_TX (FPGA drives, BL702 receives), PIN18_IOB2B_FPGA_RX
+IO_LOC  "uart_txd" 17;
+IO_PORT "uart_txd" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC  "uart_rxd" 18;
+IO_PORT "uart_rxd" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+// --- LEDs (active low, 1.8 V bank, sink through FPGA) ---
+IO_LOC  "led[0]" 10;
+IO_PORT "led[0]" IO_TYPE=LVCMOS18 DRIVE=8;
+IO_LOC  "led[1]" 11;
+IO_PORT "led[1]" IO_TYPE=LVCMOS18 DRIVE=8;
+IO_LOC  "led[2]" 13;
+IO_PORT "led[2]" IO_TYPE=LVCMOS18 DRIVE=8;
+IO_LOC  "led[3]" 14;
+IO_PORT "led[3]" IO_TYPE=LVCMOS18 DRIVE=8;
+IO_LOC  "led[4]" 15;
+IO_PORT "led[4]" IO_TYPE=LVCMOS18 DRIVE=8;
+IO_LOC  "led[5]" 16;
+IO_PORT "led[5]" IO_TYPE=LVCMOS18 DRIVE=8;
+
+// --- Buttons (active low, external 10K pull-up to 1.8 V) ---
+// PIN3_IOT2A_BUTTON_S1_1V8 = S1, PIN4_IOL5A_JTAG_SEL_S2_1V8 = S2
+IO_LOC  "btn_s1" 3;
+IO_PORT "btn_s1" IO_TYPE=LVCMOS18;
+IO_LOC  "btn_s2" 4;
+IO_PORT "btn_s2" IO_TYPE=LVCMOS18;
+
+// --- ST7789 1.14" SPI LCD (240x135), port names match lcd_controller.v ---
+IO_LOC  "lcd_clk" 76;
+IO_PORT "lcd_clk" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC  "lcd_data" 77;
+IO_PORT "lcd_data" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC  "lcd_rs" 49;
+IO_PORT "lcd_rs" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC  "lcd_cs" 48;
+IO_PORT "lcd_cs" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC  "lcd_resetn" 47;
+IO_PORT "lcd_resetn" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+
+// --- TF (microSD) card slot, SPI mode ---
+// PIN36_IOB29B_TF_SCLK, PIN37_IOB31A_TF_MOSI (CMD),
+// PIN38_IOB31B_TF_CS (DAT3), PIN39_IOB33A_TF_MISO (DAT0).
+// Board has 10K pull-ups on CS and MOSI; keep FPGA pull-up on MISO.
+IO_LOC  "sd_sclk" 36;
+IO_PORT "sd_sclk" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_LOC  "sd_mosi" 37;
+IO_PORT "sd_mosi" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC  "sd_cs_n" 38;
+IO_PORT "sd_cs_n" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC  "sd_miso" 39;
+IO_PORT "sd_miso" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+// --- FM antenna output ---
+// PIN29_IOB13A: free GPIO on header J5 position 9, Bank 2 (3.3 V), chosen
+// 4 header positions away from the TF lines (J5 positions 1-4) to limit
+// RF coupling into the SD bus. Attach ~75 cm wire via ~100 ohm series R.
+IO_LOC  "fm_out" 29;
+IO_PORT "fm_out" IO_TYPE=LVCMOS33 DRIVE=8;
