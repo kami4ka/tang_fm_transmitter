@@ -126,6 +126,7 @@ module m7_fm_radio (
     audio_feed u_feed (
         .clk         (clk),
         .rst_n       (rst_n),
+        .en          (~mute),
         .tick        (tick),
         .fifo_count  (fifo_count),
         .fifo_rd     (fifo_rd),

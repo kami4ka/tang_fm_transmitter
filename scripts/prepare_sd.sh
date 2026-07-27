@@ -66,6 +66,11 @@ done
 [ "$n" -gt 0 ] || { echo "no input files found in $TRACKS" >&2; exit 1; }
 
 [ -f "$TRACKS/ATTRIBUTION.md" ] && cp "$TRACKS/ATTRIBUTION.md" "$DEST/" || true
+
+# strip macOS AppleDouble junk: "._TRACK01.WAV" would 8.3-shorten to a
+# *.WAV name and show up in the FPGA playlist as a garbage track
+rm -f "$DEST"/._* 2>/dev/null || true
+
 echo "done: $n track(s) in $DEST"
 case "$DEST" in
     /Volumes/*) echo "eject the card safely before removing it" ;;

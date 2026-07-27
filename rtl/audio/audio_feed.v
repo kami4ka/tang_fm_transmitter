@@ -5,6 +5,8 @@
 module audio_feed (
     input  wire               clk,
     input  wire               rst_n,
+    input  wire               en,            // count underruns only while
+                                             // actually playing (= ~mute)
     input  wire               tick,          // from sample_pacer
     input  wire [11:0]        fifo_count,
     output reg                fifo_rd,
@@ -38,7 +40,7 @@ module audio_feed (
                         fifo_rd <= 1'b1;          // read low byte
                         state   <= S_RD_LO;
                     end else begin
-                        underruns   <= underruns + 1'b1;
+                        if (en) underruns <= underruns + 1'b1;
                         sample_tick <= 1'b1;      // hold last sample
                     end
                 end

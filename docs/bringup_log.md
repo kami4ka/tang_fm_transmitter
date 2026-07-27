@@ -17,6 +17,24 @@ recorded here as they are measured on hardware.
 
 ## Log
 
+### First hardware contact (2026-07-27)
+
+- `m0_hello` SRAM-loaded over USB: **"tang_fm m0 hello" banner received**
+  at 115200 on `/dev/cu.usbserial-1101`, heartbeat running — clock, POR
+  (no button press needed), LEDs and UART TX all good.
+- `m7_fm_radio` SRAM-loaded: status stream live (`T0 P4 U0000`), an S2
+  press produced a debounced `P5` event. No SD card was inserted yet, so
+  the scan idled (as designed). Underrun counter originally free-ran while
+  idle — now gated by `~mute`.
+- SD card prepared on the host: 62 GB card reformatted FAT32/MBR, 8
+  CC-BY tracks converted+verified by `scripts/prepare_sd.sh`, AppleDouble
+  junk removed, safely ejected.
+- Persistent `make flash TOP=m7_fm_radio` still pending (board was
+  unplugged at that moment) — rerun when connected.
+
+Still to verify with human ears/eyes: FM carrier on a radio (m1/m2
+quieting + tone), LCD rendering (m3/m7), full playback from the card.
+
 ### DDS timing: why the fast domain is DDR at 126 MHz
 
 The original design ran a single-edge phase accumulator at 252 MHz.

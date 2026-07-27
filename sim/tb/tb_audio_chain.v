@@ -54,11 +54,11 @@ module tb_audio_chain;
 
     wire signed [15:0] sample;
     wire               sample_tick;
-    audio_feed u_feed (.clk(clk), .rst_n(rst_n), .tick(tick),
+    wire               mute;
+    audio_feed u_feed (.clk(clk), .rst_n(rst_n), .en(~mute), .tick(tick),
         .fifo_count(fifo_count), .fifo_rd(fifo_rd), .fifo_rdata(fifo_rdata),
         .sample(sample), .sample_tick(sample_tick), .underruns());
 
-    wire mute;
     player_ctrl u_ctrl (.clk(clk), .rst_n(rst_n),
         .scan_done(scan_done), .track_count(track_count),
         .playing(playing), .eof(eof),
